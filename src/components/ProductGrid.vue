@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { Product } from '@/data/products'
-import { productPhotoUrl } from '@/three/charmModel'
+import type { Product } from "@/data/products";
+import { productPhotoUrl } from "@/three/charmModel";
 
-defineProps<{ products: Product[] }>()
+defineProps<{ products: Product[] }>();
 </script>
 
 <template>

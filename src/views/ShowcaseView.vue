@@ -1,33 +1,33 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
-import { products, shop } from '@/data/products'
-import { useShowcase, type ShowcaseStats } from '@/three/useShowcase'
-import ProductGrid from '@/components/ProductGrid.vue'
-import ProductSheet from '@/components/ProductSheet.vue'
+import { computed, onBeforeUnmount, ref } from "vue";
+import { products, shop } from "@/data/products";
+import { useShowcase, type ShowcaseStats } from "@/three/useShowcase";
+import ProductGrid from "@/components/ProductGrid.vue";
+import ProductSheet from "@/components/ProductSheet.vue";
 
-const stage = ref<HTMLElement | null>(null)
+const stage = ref<HTMLElement | null>(null);
 // 需要画面稳定的场合（截图对比）在网址里加 #fixed，关掉自适应分辨率
-const adaptive = !window.location.hash.includes('fixed')
+const adaptive = !window.location.hash.includes("fixed");
 // 网址带 #debug 时显示性能浮层（正式构建也可用），用来在手机上直接看帧率和加载数据
-const debug = window.location.hash.includes('debug')
+const debug = window.location.hash.includes("debug");
 const { supported, progress, error, focused, unfocus, focus, screenPoint, stats } = useShowcase(
   stage,
   { adaptive },
-)
-const percent = computed(() => Math.round(progress.value * 100))
+);
+const percent = computed(() => Math.round(progress.value * 100));
 
-const debugStats = ref<ShowcaseStats | null>(null)
-let debugTimer = 0
+const debugStats = ref<ShowcaseStats | null>(null);
+let debugTimer = 0;
 if (debug) {
   debugTimer = window.setInterval(() => {
-    debugStats.value = stats()
-  }, 500)
-  onBeforeUnmount(() => window.clearInterval(debugTimer))
+    debugStats.value = stats();
+  }, 500);
+  onBeforeUnmount(() => window.clearInterval(debugTimer));
 }
 
 // 把钩子暴露给自动化测试和 #debug 模式：按商品 id 聚焦、查询挂件在页面上的位置、读取性能统计
 if (import.meta.env.DEV || debug) {
-  ;(window as unknown as { __showcase?: unknown }).__showcase = { focus, screenPoint, stats }
+  (window as unknown as { __showcase?: unknown }).__showcase = { focus, screenPoint, stats };
 }
 </script>
 
@@ -52,19 +52,19 @@ if (import.meta.env.DEV || debug) {
       <span>渲染 {{ debugStats.renderMs.toFixed(1) }} ms</span>
       <span
         >加载
-        {{ debugStats.loadMs === null ? '…' : `${(debugStats.loadMs / 1000).toFixed(2)} s` }}</span
+        {{ debugStats.loadMs === null ? "…" : `${(debugStats.loadMs / 1000).toFixed(2)} s` }}</span
       >
       <span
-        >初始化 {{ debugStats.setupMs === null ? '…' : `${debugStats.setupMs.toFixed(0)} ms` }} ·
-        建模 {{ debugStats.buildMs === null ? '…' : `${debugStats.buildMs.toFixed(1)} ms` }} · 编译
-        {{ debugStats.compileMs === null ? '…' : `${debugStats.compileMs.toFixed(0)} ms` }}</span
+        >初始化 {{ debugStats.setupMs === null ? "…" : `${debugStats.setupMs.toFixed(0)} ms` }} ·
+        建模 {{ debugStats.buildMs === null ? "…" : `${debugStats.buildMs.toFixed(1)} ms` }} · 编译
+        {{ debugStats.compileMs === null ? "…" : `${debugStats.compileMs.toFixed(0)} ms` }}</span
       >
       <span
         >绘制 {{ debugStats.calls }} · 三角形 {{ (debugStats.triangles / 1000).toFixed(1) }}k</span
       >
       <span
         >{{ debugStats.width }}×{{ debugStats.height }} @{{ debugStats.pixelRatio }}x{{
-          debugStats.qualityLocked ? '（已锁定）' : ''
+          debugStats.qualityLocked ? "（已锁定）" : ""
         }}</span
       >
     </output>

@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent } from 'vue'
-import type { Product } from '@/data/products'
-import { productPhotoUrls } from '@/three/charmModel'
+import { computed, defineAsyncComponent } from "vue";
+import type { Product } from "@/data/products";
+import { productPhotoUrls } from "@/three/charmModel";
 
 // 按需加载：Swiper 只有打开信息卡才用得上，不放进首屏。
 // 画面就绪后的空闲时间会提前加载这个块（见 useShowcase.ts 的 prefetchPhotos），点开时通常已经有了
-const ProductGallery = defineAsyncComponent(() => import('./ProductGallery.vue'))
+const ProductGallery = defineAsyncComponent(() => import("./ProductGallery.vue"));
 
 const props = defineProps<{
-  product: Product | null
-  open: boolean
-}>()
+  product: Product | null;
+  open: boolean;
+}>();
 
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [] }>();
 
-const photos = computed(() => (props.product ? productPhotoUrls(props.product) : []))
+const photos = computed(() => (props.product ? productPhotoUrls(props.product) : []));
 </script>
 
 <template>

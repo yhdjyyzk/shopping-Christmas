@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { Pagination } from 'swiper/modules'
-import { Swiper, SwiperSlide } from 'swiper/vue'
-import 'swiper/css'
-import 'swiper/css/pagination'
+import { Pagination } from "swiper/modules";
+import { Swiper, SwiperSlide } from "swiper/vue";
+import "swiper/css";
+import "swiper/css/pagination";
 
 // 这个组件按需加载（见 ProductSheet.vue）：Swiper 只在打开信息卡时才需要，不进首屏
 defineProps<{
-  photos: string[]
+  photos: string[];
   /** 商品名，用在图片的替代文字里 */
-  name: string
-}>()
+  name: string;
+}>();
 
-const modules = [Pagination]
+const modules = [Pagination];
 const photoAlt = (name: string, index: number): string =>
-  index === 0 ? `${name} 实物图` : `${name} 实拍图 ${index + 1}`
+  index === 0 ? `${name} 实物图` : `${name} 实拍图 ${index + 1}`;
 </script>
 
 <template>
