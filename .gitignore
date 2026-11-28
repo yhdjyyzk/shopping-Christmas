@@ -80,7 +80,7 @@ out
 
 # Nuxt.js build / generate output
 .nuxt
-dist
+# dist 需要提交：GitHub Pages 由 Actions 直接部署本地构建产物
 .output
 
 # NitroJS
