@@ -7,9 +7,11 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: '/shopping-Christmas/',
   plugins: [
     vue(),
     vueJsx(),
+    // devtools 插件自带 apply: "serve"，仅在开发服务器生效，不会进入生产构建
     vueDevTools(),
   ],
   resolve: {
