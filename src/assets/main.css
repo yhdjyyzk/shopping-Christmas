@@ -1,0 +1,38 @@
+:root {
+  --gold: #e6c97c;
+  --muted: rgba(244, 239, 230, 0.68);
+  color-scheme: dark;
+  font-family:
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'Microsoft YaHei',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  /* 橱窗的背景：夜空色渐变，3D 画布透明叠在上面 */
+  background:
+    radial-gradient(90% 60% at 50% 30%, rgba(86, 118, 190, 0.55) 0%, rgba(30, 44, 78, 0) 70%),
+    linear-gradient(180deg, #1c2a4a 0%, #131c33 55%, #0b1020 100%);
+  background-attachment: fixed;
+  color: #f4efe6;
+  overscroll-behavior: none;
+}
