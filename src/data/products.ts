@@ -375,6 +375,7 @@ export const products: Product[] = [
   {
     id: "christmas-apple-plush",
     name: "毛绒苹果挂件",
+    price: 5.4,
     size: "7.5 × 7 cm",
     link: "https://xhslink.com/m/7wAnAzDiwkm",
     source: {
@@ -484,6 +485,7 @@ export const products: Product[] = [
     id: "christmas-stocking",
     name: "粉色圣诞袜钥匙扣",
     size: "7 × 7.5 cm",
+    price: 11.8,
     link: "https://xhslink.com/m/1no5JI2ZdKj",
     source: {
       image: "assets-src/products/christmas-stocking/source.png",
@@ -653,6 +655,7 @@ export const products: Product[] = [
   {
     id: "christmas-wreath",
     name: "圣诞花环驯鹿挂件",
+    price: 15.8,
     size: "8.5 × 8.5 cm",
     link: "https://xhslink.com/m/Ac9q608K1oz",
     source: {
@@ -720,6 +723,7 @@ export const products: Product[] = [
     id: "christmas-apple-santa",
     name: "苹果圣诞挂件",
     size: "9.5 × 9.5 cm",
+    price: 15.8,
     link: "https://xhslink.com/m/8Z1P1mwNYOW",
     source: {
       image: "assets-src/products/christmas-apple-santa/source.png",
@@ -859,6 +863,7 @@ export const products: Product[] = [
   {
     id: "christmas-snowman",
     name: "雪人挂件",
+    price: 15.8,
     size: "7.5 × 10 cm",
     link: "https://xhslink.com/m/696SUOJE640",
     source: {
