@@ -4,6 +4,9 @@
 
 单指拖动旋转、双指缩放，轻点商品聚焦并弹出底部信息卡（实物图轮播 + 价格 + 购买链接）。
 
+## online
+<https://yhdjyyzk.github.io/shopping-Christmas/>
+
 ## 技术栈
 
 | 类别 | 选型 |
