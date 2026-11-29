@@ -2,18 +2,27 @@
 import { computed, onBeforeUnmount, ref } from "vue";
 import { products, shop } from "@/data/products";
 import { useShowcase, type ShowcaseStats } from "@/three/useShowcase";
+import LightingSwitch from "@/components/LightingSwitch.vue";
 import ProductGrid from "@/components/ProductGrid.vue";
 import ProductSheet from "@/components/ProductSheet.vue";
 
 const stage = ref<HTMLElement | null>(null);
-// 需要画面稳定的场合（截图对比）在网址里加 #fixed，关掉自适应分辨率
+// 需要画面稳定的场合（截图对比）在网址里加 #fixed，关掉自适应分辨率和火光的跳动
 const adaptive = !window.location.hash.includes("fixed");
 // 网址带 #debug 时显示性能浮层（正式构建也可用），用来在手机上直接看帧率和加载数据
 const debug = window.location.hash.includes("debug");
-const { supported, progress, error, focused, unfocus, focus, screenPoint, stats } = useShowcase(
-  stage,
-  { adaptive },
-);
+const {
+  supported,
+  progress,
+  error,
+  focused,
+  unfocus,
+  focus,
+  screenPoint,
+  stats,
+  lightingId,
+  setLighting,
+} = useShowcase(stage, { adaptive, flicker: adaptive });
 const percent = computed(() => Math.round(progress.value * 100));
 
 const debugStats = ref<ShowcaseStats | null>(null);
@@ -25,14 +34,19 @@ if (debug) {
   onBeforeUnmount(() => window.clearInterval(debugTimer));
 }
 
-// 把钩子暴露给自动化测试和 #debug 模式：按商品 id 聚焦、查询挂件在页面上的位置、读取性能统计
+// 把钩子暴露给自动化测试和 #debug 模式：按商品 id 聚焦、查询挂件在页面上的位置、读取性能统计、切换灯光
 if (import.meta.env.DEV || debug) {
-  (window as unknown as { __showcase?: unknown }).__showcase = { focus, screenPoint, stats };
+  (window as unknown as { __showcase?: unknown }).__showcase = {
+    focus,
+    screenPoint,
+    stats,
+    setLighting,
+  };
 }
 </script>
 
 <template>
-  <main class="showcase">
+  <main class="showcase" :data-lighting="supported ? lightingId : undefined">
     <header class="showcase__header" :class="{ 'showcase__header--hidden': focused }">
       <h1 class="showcase__brand">{{ shop.name }}</h1>
       <p class="showcase__slogan">{{ shop.slogan }}</p>
@@ -42,6 +56,13 @@ if (import.meta.env.DEV || debug) {
     <ProductGrid v-else :products="products" />
 
     <p v-if="supported && !focused && !error" class="showcase__hint">{{ shop.hint }}</p>
+
+    <LightingSwitch
+      v-if="supported"
+      :model-value="lightingId"
+      :hidden="focused !== null"
+      @select="setLighting"
+    />
 
     <div v-if="supported && error" class="showcase__status" role="alert">{{ error }}</div>
     <div v-else-if="supported && progress < 1" class="showcase__status">布展中 {{ percent }}%</div>
@@ -80,6 +101,23 @@ if (import.meta.env.DEV || debug) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* 橱窗的背景：随灯光档位变（取值见 main.css 的 [data-lighting]），3D 画布透明叠在上面 */
+  background:
+    radial-gradient(90% 60% at 50% 30%, var(--sky-glow) 0%, transparent 70%),
+    radial-gradient(80% 45% at 50% 100%, var(--stage-glow) 0%, transparent 75%),
+    linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 55%, var(--sky-bottom) 100%);
+  /* 这些变量用 @property 登记过，所以能像颜色一样过渡；旧浏览器不支持时直接跳变 */
+  transition:
+    --sky-top 0.6s ease,
+    --sky-mid 0.6s ease,
+    --sky-bottom 0.6s ease,
+    --sky-glow 0.6s ease,
+    --stage-glow 0.6s ease,
+    --gold 0.6s ease,
+    --muted 0.6s ease,
+    --fg 0.6s ease,
+    --pill 0.6s ease,
+    --pill-active 0.6s ease;
 }
 
 .showcase__header {
@@ -145,7 +183,7 @@ if (import.meta.env.DEV || debug) {
   margin: 0;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(255, 253, 248, 0.14);
+  background: var(--pill);
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;

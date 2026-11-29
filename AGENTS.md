@@ -29,7 +29,8 @@ GitHub Actions（`.github/workflows/deploy.yml`）**不在 CI 里构建**，只�
 - 首屏 ≤ 2 MB；单款模型 ≤ 100 KB、≤ 3000 三角形；像素比上限 2。
 - 五金件（挂绳/钥匙圈/皮带扣）用 `InstancedMesh` 全局只画 5 次；皮革颗粒贴图全商品共用一张，颜色靠 `material.color` 叠加。
 - `ProductGallery.vue`（Swiper 轮播）是动态 import 的独立代码块，不要改成静态 import。
-- 着色器提前编译（`compileAsync`）；帧率持续低时 `src/three/adaptive.ts` 自动降分辨率（最多升回一次，再掉就锁定）。`#debug` 开性能浮层，`#fixed` 关自适应（截图对比用）。
+- 着色器提前编译（`compileAsync`）；帧率持续低时 `src/three/adaptive.ts` 自动降分辨率（最多升回一次，再掉就锁定）。`#debug` 开性能浮层，`#fixed` 关自适应和火光跳动（截图对比用），`#lighting=<id>` 指定灯光档位。
+- 所有灯在 `mount()` 里一次建全（1 主光 + 1 半球光 + 1 轮廓光 + 3 点光），切换档位只改数值；运行时加减灯会重编译所有着色器。预设数值在 `src/three/lighting.ts`。
 - three r187 删除了 `PCFSoftShadowMap`，只能用 `PCFShadowMap`。
 
 ## 验证的坑

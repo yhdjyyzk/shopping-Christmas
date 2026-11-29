@@ -90,7 +90,10 @@ pnpm test:unit --run
 | 网址后缀 | 作用 |
 | --- | --- |
 | `#debug` | 显示性能浮层（fps、掉帧、分辨率档位），正式构建也可用 |
-| `#fixed` | 关闭自适应分辨率，截图对比用 |
+| `#fixed` | 关闭自适应分辨率和火光跳动，截图对比用 |
+| `#lighting=<档位>` | 指定灯光档位：`fireplace`（壁炉，默认）、`lights`（彩灯）、`moonlit`（月光）、`morning-snow`（晨雪）；不带时用上次在页面上选的 |
+
+灯光档位的数值在 `src/three/lighting.ts`，页面背景配色在 `src/assets/main.css` 的 `[data-lighting]`，改哪个档就改这两处。
 
 ## 性能约定
 

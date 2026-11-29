@@ -18,6 +18,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
+  PointLight,
   Raycaster,
   Scene,
   ShadowMaterial,
@@ -31,11 +32,20 @@ import {
   type Material,
   type Texture,
 } from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { products, shop, type Product } from "@/data/products";
 import { createQualityState, nextQuality, type QualityState } from "./adaptive";
 import { buildCharmGeometry } from "./charmGeometry";
 import { type CharmModel, modelJsonUrl, modelTextureUrl, productPhotoUrls } from "./charmModel";
+import {
+  flickerScale,
+  initialLightingId,
+  lightingById,
+  lerpPreset,
+  saveLighting,
+  type LightingId,
+  type LightingPreset,
+  type LightingValues,
+} from "./lighting";
 import { layoutRail } from "./railLayout";
 import {
   createHardwareSet,
@@ -45,6 +55,7 @@ import {
 } from "./hardware";
 import {
   createBackMaterial,
+  createEnvironmentTexture,
   createFrontMaterial,
   createGoldMaterial,
   createSideMaterial,
@@ -52,6 +63,7 @@ import {
   createStrapMaterial,
   createTabMaterials,
   createVelvetMaterial,
+  ENVIRONMENT_ROOMS,
 } from "./materials";
 
 /** 每个挂件挂在挂架上的角度：按各自宽度分配，商品顺序即排列顺序 */
@@ -98,6 +110,8 @@ const FOCUS_LIFT = 0.14;
 /** 手指移动超过这个距离就不算轻点 */
 const TAP_SLOP = 8;
 const TAP_TIME = 400;
+/** 切换灯光档位时的过渡时长（毫秒），和页面背景的 CSS 过渡一致 */
+const LIGHTING_TRANSITION_MS = 600;
 
 interface Orbit {
   theta: number;
@@ -204,6 +218,20 @@ export interface ShowcaseOptions {
    * 截图对比等需要画面稳定的场合可以关掉。
    */
   adaptive?: boolean;
+  /**
+   * 火光、彩灯的明暗跳动。默认开启；
+   * 截图等需要画面稳定的场合可以关掉（系统设置了"减弱动态效果"时也会自动关掉）。
+   */
+  flicker?: boolean;
+}
+
+/** 读存储；某些隐私设置下连 window.localStorage 本身都会抛错 */
+function safeStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
 }
 
 export function useShowcase(container: Ref<HTMLElement | null>, options: ShowcaseOptions = {}) {
@@ -213,11 +241,14 @@ export function useShowcase(container: Ref<HTMLElement | null>, options: Showcas
   const progress = ref(0);
   const error = ref("");
   const focused = shallowRef<Product | null>(null);
+  /** 当前的灯光档位：网址 → 上次的选择 → 默认档 */
+  const lightingId = shallowRef<LightingId>(initialLightingId(window.location.hash, safeStorage()));
 
   let cleanup: (() => void) | null = null;
   let unfocus: () => void = () => {};
   let focusById: (id: string) => void = () => {};
   let screenPoint: (id: string) => { x: number; y: number } | null = () => null;
+  let applyLightingId: (id: LightingId) => void = () => {};
   let readStats: () => ShowcaseStats = () => ({
     fps: 0,
     jank: 0,
@@ -248,6 +279,14 @@ export function useShowcase(container: Ref<HTMLElement | null>, options: Showcas
   );
   onBeforeUnmount(() => cleanup?.());
 
+  /** 切换灯光档位：记住这次的选择，场景里的灯在 600 毫秒内过渡过去 */
+  const setLighting = (id: LightingId): void => {
+    if (id === lightingId.value) return;
+    lightingId.value = id;
+    saveLighting(id, safeStorage());
+    applyLightingId(id);
+  };
+
   function mount(element: HTMLElement): (() => void) | null {
     if (!document.createElement("canvas").getContext("webgl2")) {
       supported.value = false;
@@ -277,31 +316,121 @@ export function useShowcase(container: Ref<HTMLElement | null>, options: Showcas
     const camera = new PerspectiveCamera(FOV, 1, 0.1, 200);
     const raycaster = new Raycaster();
 
+    // ---------- 环境反射与灯光 ----------
+    // 两张环境贴图（暖 / 冷）初始化时都生成好，切换档位只是换引用，运行时不再有生成开销
     const pmrem = new PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.55;
+    const environments = {
+      warm: createEnvironmentTexture(pmrem, ENVIRONMENT_ROOMS.warm),
+      cool: createEnvironmentTexture(pmrem, ENVIRONMENT_ROOMS.cool),
+    };
     pmrem.dispose();
 
-    scene.add(new HemisphereLight(0xfff4e0, 0xa9b4c8, 0.5));
-    const sun = new DirectionalLight(0xfff0dc, 2.4);
-    sun.position.set(9, 20, 12);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.camera.left = -STAGE.radius - 4;
-    sun.shadow.camera.right = STAGE.radius + 4;
-    sun.shadow.camera.top = STAGE.radius + 8;
-    sun.shadow.camera.bottom = -STAGE.radius;
-    sun.shadow.camera.near = 4;
-    sun.shadow.camera.far = 60;
-    sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.02;
-    scene.add(sun);
+    // 所有档位会用的灯一开始就全部建好，用不到的强度设为 0。
+    // 着色器程序按"各类灯有几盏"缓存：运行时再加灯或改灯的类型，所有材质都要重新编译，手机上会卡一下。
+    // 所以这里改灯的数量的同时，要同步改 lighting.ts 里预设的 points 数量。
+    const key = new DirectionalLight(0xffffff, 0);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    // 壁炉档的主光位置很低，阴影相机要装下整个展台（包括星星）从那个角度看过去的范围
+    key.shadow.camera.left = -STAGE.radius - 4;
+    key.shadow.camera.right = STAGE.radius + 4;
+    key.shadow.camera.top = STAGE.poleTop + 5;
+    key.shadow.camera.bottom = -STAGE.radius - 2;
+    key.shadow.camera.near = 4;
+    key.shadow.camera.far = 80;
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.02;
+    const hemi = new HemisphereLight(0xffffff, 0x000000, 0);
+    const rim = new DirectionalLight(0xffffff, 0);
+    const points = [0, 1, 2].map(() => new PointLight(0xffffff, 0, 0, 2));
+    scene.add(hemi, key, rim, ...points);
 
     // 地面只接收阴影，背景交给页面的 CSS 渐变
     const ground = new Mesh(new PlaneGeometry(120, 120), new ShadowMaterial({ opacity: 0.22 }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
+
+    // ---------- 灯光档位 ----------
+    /** 目标档位 */
+    let preset: LightingPreset = lightingById(lightingId.value);
+    /** 画面上此刻的数值：切换时从这里出发过渡 */
+    let shown: LightingValues = lerpPreset(preset, preset, 0);
+    let transition: { from: LightingValues; start: number } | null = null;
+    /** 系统设置了"减弱动态效果"时，火光也不跳动 */
+    const flicker = (options.flicker ?? true) && !reduceMotion;
+    let environment: Texture | null = null;
+
+    /** 把一组数值写进灯里（不含跳动；跳动由 stepLighting 每帧叠加） */
+    const applyLighting = (values: LightingValues): void => {
+      shown = values;
+      const setLight = (
+        light: DirectionalLight | PointLight,
+        target: LightingValues["key"],
+      ): void => {
+        light.color.set(target.color);
+        light.position.set(...target.position);
+        light.intensity = target.intensity;
+      };
+      setLight(key, values.key);
+      setLight(rim, values.rim);
+      points.forEach((light, index) => setLight(light, values.points[index]!));
+      hemi.color.set(values.hemi.sky);
+      hemi.groundColor.set(values.hemi.ground);
+      hemi.intensity = values.hemi.intensity;
+      if (environments[values.environment] !== environment) {
+        environment = environments[values.environment];
+        scene.environment = environment;
+      }
+      scene.environmentIntensity = values.environmentIntensity;
+      ground.material.opacity = values.shadowOpacity;
+      renderer.toneMappingExposure = values.exposure;
+    };
+    applyLighting(shown);
+
+    /** 画面上此刻每盏灯的真实强度（含跳动），切换时从这里出发 */
+    const snapshot = (): LightingValues => {
+      const [first, second, third] = shown.points;
+      return {
+        ...shown,
+        key: { ...shown.key, intensity: key.intensity },
+        rim: { ...shown.rim, intensity: rim.intensity },
+        points: [
+          { ...first!, intensity: points[0]!.intensity },
+          { ...second!, intensity: points[1]!.intensity },
+          { ...third!, intensity: points[2]!.intensity },
+        ],
+      };
+    };
+
+    /**
+     * 每帧调用：有过渡就按进度插值；稳态时只更新带跳动的灯的强度
+     * （月光、晨雪两档没有跳动，这里就是零开销；灯始终在场景里，不会触发着色器重编译）
+     */
+    const stepLighting = (time: number): void => {
+      if (transition) {
+        const k = easeInOut(Math.min(1, (time - transition.start) / LIGHTING_TRANSITION_MS));
+        applyLighting(lerpPreset(transition.from, preset, k));
+        if (k >= 1) transition = null;
+        return;
+      }
+      if (!flicker) return;
+      const seconds = time / 1000;
+      const tick = (light: DirectionalLight | PointLight, target: LightingValues["key"]): void => {
+        if (target.flicker)
+          light.intensity = target.intensity * flickerScale(target.flicker, seconds);
+      };
+      tick(key, preset.key);
+      tick(rim, preset.rim);
+      points.forEach((light, index) => tick(light, preset.points[index]!));
+    };
+    applyLightingId = (id) => {
+      const next = lightingById(id);
+      if (next === preset) return;
+      // 从此刻的真实强度出发：跳动到一半时切换，灯不会先弹回基准值再开始过渡
+      transition = { from: snapshot(), start: performance.now() };
+      preset = next;
+    };
 
     // ---------- 展台 ----------
     const gold = createGoldMaterial();
@@ -702,6 +831,7 @@ export function useShowcase(container: Ref<HTMLElement | null>, options: Showcas
       }
       if (swinging) hardwareSet.commit();
       applyOrbit();
+      stepLighting(time);
       renderer.render(scene, camera);
       const frameEnd = performance.now();
       if (lastFrameAt > 0) {
@@ -752,7 +882,8 @@ export function useShowcase(container: Ref<HTMLElement | null>, options: Showcas
           material.dispose();
         }
       });
-      scene.environment?.dispose();
+      environments.warm.dispose();
+      environments.cool.dispose();
       renderer.dispose();
       canvas.remove();
     };
@@ -768,5 +899,9 @@ export function useShowcase(container: Ref<HTMLElement | null>, options: Showcas
     focus: (id: string) => focusById(id),
     screenPoint: (id: string) => screenPoint(id),
     stats: (): ShowcaseStats => readStats(),
+    /** 当前的灯光档位 */
+    lightingId,
+    /** 切换灯光档位 */
+    setLighting,
   };
 }

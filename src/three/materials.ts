@@ -1,8 +1,16 @@
 // 材质：全部用 Canvas 程序化生成贴图，不依赖外部图片。
 import {
+  BackSide,
+  BoxGeometry,
   CanvasTexture,
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
+  type PMREMGenerator,
+  PlaneGeometry,
   RepeatWrapping,
+  Scene,
   SRGBColorSpace,
   type Texture,
 } from "three";
@@ -177,4 +185,60 @@ export function createTabMaterials(
     plain(),
     plain(),
   ];
+}
+
+/** 环境反射用的小房间：一圈墙加上几块发光板（模拟顶灯、炉火、窗户） */
+export interface EnvironmentRoom {
+  /** 墙壁颜色 */
+  wall: string;
+  panels: {
+    /** 发光板的颜色（线性空间，可以超过 1，越亮反射越强） */
+    color: readonly [number, number, number];
+    size: readonly [number, number];
+    /** 位置；板子会自动朝向房间中心 */
+    position: readonly [number, number, number];
+  }[];
+}
+
+/**
+ * 两间房间，对应灯光预设里的 environment: "warm" | "cool"（见 lighting.ts）。
+ * 金属件（金色展台、钥匙圈）的反射全靠它：暖的那间一侧低处有一大片橘红"炉火"，冷的那间是偏蓝的天光。
+ */
+export const ENVIRONMENT_ROOMS: Record<"warm" | "cool", EnvironmentRoom> = {
+  warm: {
+    wall: "#3a2418",
+    panels: [
+      { color: [2.4, 2.0, 1.5], size: [9, 9], position: [0, 9.5, 0] },
+      { color: [5, 2.2, 0.7], size: [7, 5], position: [-9.5, -2, 4] },
+    ],
+  },
+  cool: {
+    wall: "#5c6a80",
+    panels: [
+      { color: [3.2, 3.4, 3.8], size: [12, 12], position: [0, 9.5, 0] },
+      { color: [1.5, 1.8, 2.3], size: [6, 6], position: [9.5, 3, -3] },
+    ],
+  },
+};
+
+/** 把一间房间烘成环境反射贴图。生成过程有几毫秒开销，只在初始化时各调一次，之后切换只是换引用 */
+export function createEnvironmentTexture(pmrem: PMREMGenerator, room: EnvironmentRoom): Texture {
+  const scene = new Scene();
+  const disposables: { dispose(): void }[] = [];
+  const wall = new MeshBasicMaterial({ color: room.wall, side: BackSide });
+  const box = new Mesh(new BoxGeometry(20, 20, 20), wall);
+  scene.add(box);
+  disposables.push(box.geometry, wall);
+  for (const panel of room.panels) {
+    const material = new MeshBasicMaterial({ side: DoubleSide });
+    material.color.setRGB(...panel.color);
+    const mesh = new Mesh(new PlaneGeometry(...panel.size), material);
+    mesh.position.set(...panel.position);
+    mesh.lookAt(0, 0, 0);
+    scene.add(mesh);
+    disposables.push(mesh.geometry, material);
+  }
+  const texture = pmrem.fromScene(scene, 0.04).texture;
+  for (const item of disposables) item.dispose();
+  return texture;
 }
