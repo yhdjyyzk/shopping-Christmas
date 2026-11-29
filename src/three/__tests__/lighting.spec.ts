@@ -35,6 +35,7 @@ const values = ({
   environmentIntensity,
   shadowOpacity,
   exposure,
+  stars,
 }: LightingPreset): LightingValues => ({
   key: light(key),
   hemi: { ...hemi },
@@ -44,6 +45,7 @@ const values = ({
   environmentIntensity,
   shadowOpacity,
   exposure,
+  stars: { ...stars },
 });
 
 const memoryStorage = (data: Record<string, string> = {}): Storage => {
@@ -92,6 +94,21 @@ describe("LIGHTING_PRESETS", () => {
     expect(lights.filter((light) => (light.flicker?.amplitude ?? 0) > MAX_FLICKER)).toEqual([]);
     expect(lights.filter((light) => light.intensity < 0)).toEqual([]);
   });
+
+  it("星空：夜晚三档可见且色调是合法颜色，浅色天空的晨雪档看不见", () => {
+    const summary = LIGHTING_PRESETS.map((preset) => ({
+      id: preset.id,
+      inRange: preset.stars.opacity >= 0 && preset.stars.opacity <= 1,
+      tint: /^#[0-9a-f]{6}$/.test(preset.stars.tint),
+      visible: preset.stars.opacity > 0,
+    }));
+    expect(summary).toEqual([
+      { id: "fireplace", inRange: true, tint: true, visible: true },
+      { id: "lights", inRange: true, tint: true, visible: true },
+      { id: "moonlit", inRange: true, tint: true, visible: true },
+      { id: "morning-snow", inRange: true, tint: true, visible: false },
+    ]);
+  });
 });
 
 describe("lerpPreset", () => {
@@ -114,6 +131,15 @@ describe("lerpPreset", () => {
     );
     expect(mid.environmentIntensity).toBeCloseTo(
       (from.environmentIntensity + to.environmentIntensity) / 2,
+    );
+  });
+
+  it("星空的亮度和色调也一起插值", () => {
+    const snowy = byId("morning-snow");
+    const mid = lerpPreset(from, snowy, 0.5);
+    expect(mid.stars.opacity).toBeCloseTo(from.stars.opacity / 2);
+    expect(mid.stars.tint).toBe(
+      `#${new Color(from.stars.tint).lerp(new Color(snowy.stars.tint), 0.5).getHexString()}`,
     );
   });
 

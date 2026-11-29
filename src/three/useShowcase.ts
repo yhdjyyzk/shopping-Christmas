@@ -65,6 +65,7 @@ import {
   createVelvetMaterial,
   ENVIRONMENT_ROOMS,
 } from "./materials";
+import { createStarfield } from "./starfield";
 
 /** 每个挂件挂在挂架上的角度：按各自宽度分配，商品顺序即排列顺序 */
 const RAIL = layoutRail(products.map((product) => product.source.widthCm));
@@ -351,6 +352,11 @@ export function useShowcase(container: Ref<HTMLElement | null>, options: Showcas
     ground.receiveShadow = true;
     scene.add(ground);
 
+    // 背景星空：铺在包住相机的球面上，加进 scene 而不是会自转的 carousel；
+    // 着色器由下面的 compile(scene) 一起预编译，亮度随灯光档位变（见 lighting.ts 的 stars）
+    const starfield = createStarfield(quality.ratio);
+    scene.add(starfield.object);
+
     // ---------- 灯光档位 ----------
     /** 目标档位 */
     let preset: LightingPreset = lightingById(lightingId.value);
@@ -385,6 +391,7 @@ export function useShowcase(container: Ref<HTMLElement | null>, options: Showcas
       scene.environmentIntensity = values.environmentIntensity;
       ground.material.opacity = values.shadowOpacity;
       renderer.toneMappingExposure = values.exposure;
+      starfield.setAppearance(values.stars.opacity, values.stars.tint);
     };
     applyLighting(shown);
 
@@ -804,6 +811,8 @@ export function useShowcase(container: Ref<HTMLElement | null>, options: Showcas
       const dt = Math.min((time - last) / 1000, 0.05);
       last = time;
       const seconds = time / 1000;
+      // 星星闪烁和火光跳动同一个开关：#fixed 和"减弱动态效果"下时间不走
+      if (flicker) starfield.setTime(seconds);
       const frameStart = performance.now();
 
       if (flight) {
@@ -832,6 +841,8 @@ export function useShowcase(container: Ref<HTMLElement | null>, options: Showcas
       if (swinging) hardwareSet.commit();
       applyOrbit();
       stepLighting(time);
+      // 星空球跟着相机走，星星永远在同一个距离上（只有旋转视差）
+      starfield.follow(camera.position);
       renderer.render(scene, camera);
       const frameEnd = performance.now();
       if (lastFrameAt > 0) {
@@ -853,8 +864,11 @@ export function useShowcase(container: Ref<HTMLElement | null>, options: Showcas
         if (qualityWarmup > 0) qualityWarmup -= 1;
         else {
           const next = nextQuality(quality, qualityGapSum / qualityFrames);
-          // setPixelRatio 会按新的像素比重设画布大小
-          if (next.ratio !== quality.ratio) renderer.setPixelRatio(next.ratio);
+          // setPixelRatio 会按新的像素比重设画布大小；星星的大小是像素，要跟着换算
+          if (next.ratio !== quality.ratio) {
+            renderer.setPixelRatio(next.ratio);
+            starfield.setPixelRatio(next.ratio);
+          }
           quality = next;
         }
         qualityFrames = 0;
@@ -884,6 +898,7 @@ export function useShowcase(container: Ref<HTMLElement | null>, options: Showcas
       });
       environments.warm.dispose();
       environments.cool.dispose();
+      starfield.dispose();
       renderer.dispose();
       canvas.remove();
     };

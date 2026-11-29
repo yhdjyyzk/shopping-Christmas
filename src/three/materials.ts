@@ -16,7 +16,7 @@ import {
 } from "three";
 
 /** 可复现的伪随机数（固定种子，每次生成的纹理一致） */
-function seededRandom(seed: number): () => number {
+export function seededRandom(seed: number): () => number {
   let state = seed;
   return () => {
     state = (state * 1664525 + 1013904223) >>> 0;

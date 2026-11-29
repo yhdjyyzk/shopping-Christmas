@@ -37,6 +37,8 @@ export interface LightingValues {
   shadowOpacity: number;
   /** 色调映射的曝光 */
   exposure: number;
+  /** 背景星空（见 starfield.ts）：不透明度 0–1，浅色天空的档位为 0；tint 是星星的颜色 */
+  stars: { opacity: number; tint: string };
 }
 
 export interface LightingPreset extends LightingValues {
@@ -87,6 +89,7 @@ export const LIGHTING_PRESETS: readonly LightingPreset[] = [
     environmentIntensity: 0.35,
     shadowOpacity: 0.3,
     exposure: 1,
+    stars: { opacity: 0.55, tint: "#ffe9c8" },
   },
   {
     // 客厅里的圣诞树：金黄的主光稳稳照着，红绿金三盏彩灯围绕展台交替微闪
@@ -105,6 +108,7 @@ export const LIGHTING_PRESETS: readonly LightingPreset[] = [
     environmentIntensity: 0.5,
     shadowOpacity: 0.22,
     exposure: 1,
+    stars: { opacity: 0.7, tint: "#ffffff" },
   },
   {
     // 平安夜的月光：冷银蓝从高处洒下，雪面发亮，安静
@@ -119,6 +123,8 @@ export const LIGHTING_PRESETS: readonly LightingPreset[] = [
     environmentIntensity: 0.3,
     shadowOpacity: 0.28,
     exposure: 0.95,
+    // 月光下星星最亮
+    stars: { opacity: 1, tint: "#d6e4ff" },
   },
   {
     // 雪后清晨：淡金白的柔光，最亮最清楚的一档
@@ -133,6 +139,8 @@ export const LIGHTING_PRESETS: readonly LightingPreset[] = [
     environmentIntensity: 0.7,
     shadowOpacity: 0.16,
     exposure: 1.05,
+    // 白天的天空没有星星
+    stars: { opacity: 0, tint: "#ffffff" },
   },
 ];
 
@@ -183,6 +191,10 @@ export const lerpPreset = (
   environmentIntensity: lerp(from.environmentIntensity, to.environmentIntensity, t),
   shadowOpacity: lerp(from.shadowOpacity, to.shadowOpacity, t),
   exposure: lerp(from.exposure, to.exposure, t),
+  stars: {
+    opacity: lerp(from.stars.opacity, to.stars.opacity, t),
+    tint: lerpColor(from.stars.tint, to.stars.tint, t),
+  },
 });
 
 /** 跳动系数：在 1 ± 幅度 之内起伏（两段不同频率的正弦叠加，看起来不像机械的呼吸） */
